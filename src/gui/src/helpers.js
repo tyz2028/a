@@ -1989,7 +1989,7 @@ window.upload_items = async function (items, dest_path) {
                     });
 };
 
-window.empty_trash = async function () {
+window.empty_trash = async function (callback) {
     const alert_resp = await UIAlert({
         message: i18n('empty_trash_confirmation'),
         buttons: [
@@ -2041,6 +2041,7 @@ window.empty_trash = async function () {
             setTimeout(() => {
                 progwin?.close();
             }, Math.max(0, window.copy_progress_hide_delay - (Date.now() - init_ts)));
+            if ( callback ) callback();
         },
         error: async function (err) {
             clearTimeout(progwin_timeout);
@@ -2370,7 +2371,7 @@ window.sleep = function (ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
 };
 
-window.unzipItem = async function (itemPath) {
+window.unzipItem = async function (itemPath, callback) {
     const unzip_operation_id = window.operation_id++;
     window.operation_cancelled[unzip_operation_id] = false;
     let terminateOp = () => {
@@ -2449,6 +2450,7 @@ window.unzipItem = async function (itemPath) {
                                     setTimeout(() => {
                                         progwin?.close();
                                     }, Math.max(0, window.unzip_progress_hide_delay - (Date.now() - start_ts)));
+                                    if ( callback ) callback(items);
                                 },
                             });
         }
@@ -2631,7 +2633,7 @@ function createTar (files) {
  * @param {string} itemPath - Path to the tar file to extract
  * @returns {Promise<void>}
  */
-window.untarItem = async function (itemPath) {
+window.untarItem = async function (itemPath, callback) {
     const untar_operation_id = window.operation_id++;
     window.operation_cancelled[untar_operation_id] = false;
 
@@ -2695,6 +2697,7 @@ window.untarItem = async function (itemPath) {
                                 setTimeout(() => {
                                     progwin?.close();
                                 }, Math.max(0, window.unzip_progress_hide_delay - (Date.now() - start_ts)));
+                                if ( callback ) callback(items);
                             },
                         });
     } catch ( err ) {
@@ -2751,11 +2754,11 @@ function parseTar (data) {
     return files;
 }
 
-window.rename_file = async (options, new_name, old_name, old_path, el_item, el_item_name, el_item_icon, el_item_name_editor, website_url, is_undo = false) => {
+window.rename_file = async (options, new_name, old_name, old_path, el_item, el_item_name, el_item_icon, el_item_name_editor, website_url, is_undo = false, callback) => {
     puter.fs.rename({
         uid: options.uid === 'null' ? null : options.uid,
         new_name: new_name,
-        excludeSocketID: window.socket.id,
+        excludeSocketID: window.socket?.id,
         success: async (fsentry) => {
             // Add action to actions_history for undo ability
             if ( ! is_undo )
@@ -2847,6 +2850,8 @@ window.rename_file = async (options, new_name, old_name, old_path, el_item, el_i
             $(`.item[data-uid='${$(el_item).attr('data-uid')}']`).parent('.item-container').each(function () {
                 window.sort_items(this, $(el_item).closest('.item-container').attr('data-sort_by'), $(el_item).closest('.item-container').attr('data-sort_order'));
             });
+
+            callback(new_name);
         },
         error: function (err) {
             // reset to old name
